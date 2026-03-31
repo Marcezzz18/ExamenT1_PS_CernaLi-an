@@ -3,6 +3,8 @@ package edu.pe.cibertec.infracciones.repository;
 import edu.pe.cibertec.infracciones.model.EstadoMulta;
 import edu.pe.cibertec.infracciones.model.Multa;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+
 import java.util.List;
 
 public interface MultaRepository extends JpaRepository<Multa, Long> {
@@ -11,4 +13,8 @@ public interface MultaRepository extends JpaRepository<Multa, Long> {
     List<Multa> findByInfractor_IdAndEstado(Long infractorId, EstadoMulta estado);
     List<Multa> findByVehiculo_IdAndEstado(Long vehiculoId, EstadoMulta estado);
     boolean existsByCodigo(String codigo);
+    @Query("SELECT m FROM Multa m WHERE m.estado = 'PENDIENTE'")
+    List<Multa> findMultasPendientes();
+
+    List<Multa> findByEstado(EstadoMulta estadoMulta);
 }

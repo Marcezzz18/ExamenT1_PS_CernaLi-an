@@ -8,6 +8,7 @@ import edu.pe.cibertec.infracciones.repository.*;
 import edu.pe.cibertec.infracciones.service.IMultaService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,6 +25,7 @@ public class MultaServiceImpl implements IMultaService {
 
     @Override
     public MultaResponseDTO registrarMulta(MultaRequestDTO dto) {
+
         Infractor infractor = infractorRepository.findById(dto.getInfractorId())
                 .orElseThrow(() -> new InfractorNotFoundException(dto.getInfractorId()));
 
@@ -42,8 +44,10 @@ public class MultaServiceImpl implements IMultaService {
         for (Long tipoId : dto.getTiposInfraccionIds()) {
             TipoInfraccion tipo = tipoInfraccionRepository.findById(tipoId)
                     .orElseThrow(() -> new RuntimeException("Tipo de infracción no encontrado: " + tipoId));
+
             if (codigosVistos.contains(tipo.getCodigo()))
                 throw new TipoInfraccionDuplicadaException(tipo.getCodigo());
+
             codigosVistos.add(tipo.getCodigo());
             tipos.add(tipo);
         }
@@ -64,6 +68,7 @@ public class MultaServiceImpl implements IMultaService {
 
         long multasPendientesVehiculo = multaRepository
                 .findByVehiculo_IdAndEstado(vehiculo.getId(), EstadoMulta.PENDIENTE).size();
+
         if (multasPendientesVehiculo >= 3) {
             vehiculo.setSuspendido(true);
             vehiculoRepository.save(vehiculo);
@@ -95,6 +100,21 @@ public class MultaServiceImpl implements IMultaService {
                 .toList();
     }
 
+
+    @Override
+    public void actualizarEstados() {
+
+        List<Multa> multasPendientes = multaRepository.findByEstado(EstadoMulta.PENDIENTE);
+        LocalDate hoy = LocalDate.now();
+
+        for (Multa multa : multasPendientes) {
+            if (multa.getFechaVencimiento().isBefore(hoy)) {
+                multa.setEstado(EstadoMulta.VENCIDA);
+                multaRepository.save(multa);
+            }
+        }
+    }
+
     private MultaResponseDTO mapToResponse(Multa multa) {
         MultaResponseDTO dto = new MultaResponseDTO();
         dto.setId(multa.getId());
@@ -105,9 +125,12 @@ public class MultaServiceImpl implements IMultaService {
         dto.setEstado(multa.getEstado());
         dto.setInfractorNombre(multa.getInfractor().getNombre() + " " + multa.getInfractor().getApellido());
         dto.setVehiculoPlaca(multa.getVehiculo().getPlaca());
-        dto.setTiposInfraccion(multa.getTiposInfraccion().stream()
-                .map(TipoInfraccion::getDescripcion)
-                .toList());
+        dto.setTiposInfraccion(
+                multa.getTiposInfraccion()
+                        .stream()
+                        .map(TipoInfraccion::getDescripcion)
+                        .toList()
+        );
         return dto;
     }
 }

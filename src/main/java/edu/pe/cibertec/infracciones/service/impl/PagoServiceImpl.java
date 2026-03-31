@@ -11,8 +11,8 @@ import edu.pe.cibertec.infracciones.repository.PagoRepository;
 import edu.pe.cibertec.infracciones.service.IPagoService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 @Service
@@ -24,28 +24,46 @@ public class PagoServiceImpl implements IPagoService {
 
     @Override
     public PagoResponseDTO procesarPago(Long multaId) {
+
+        // 1. Buscar multa
         Multa multa = multaRepository.findById(multaId)
                 .orElseThrow(() -> new MultaNotFoundException(multaId));
 
-        if (multa.getEstado() == EstadoMulta.PAGADA)
+        // 2. Validar si ya está pagada
+        if (multa.getEstado() == EstadoMulta.PAGADA) {
             throw new PagoYaRealizadoException(multaId);
+        }
 
         LocalDate hoy = LocalDate.now();
-        long diasDesdeEmision = ChronoUnit.DAYS.between(multa.getFechaEmision(), hoy);
-
         double monto = multa.getMonto();
-        double descuento = diasDesdeEmision <= 5 ? monto * 0.20 : 0.0;
-        double recargo = hoy.isAfter(multa.getFechaVencimiento()) ? monto * 0.15 : 0.0;
+
+        double descuento = 0.0;
+        double recargo = 0.0;
+
+        // 3. DESCUENTO → si paga el mismo día (escenario 3)
+        if (hoy.isEqual(multa.getFechaEmision())) {
+            descuento = monto * 0.20;
+        }
+
+        // 4. RECARGO → si está vencida (escenario 4)
+        if (hoy.isAfter(multa.getFechaVencimiento())) {
+            recargo = monto * 0.15;
+        }
+
+        // 5. Calcular monto final
         double montoPagado = monto - descuento + recargo;
 
+        // 6. Crear pago
         Pago pago = new Pago();
         pago.setMontoPagado(montoPagado);
         pago.setFechaPago(hoy);
         pago.setDescuentoAplicado(descuento);
         pago.setRecargo(recargo);
         pago.setMulta(multa);
+
         pagoRepository.save(pago);
 
+        // 7. Actualizar estado multa
         multa.setEstado(EstadoMulta.PAGADA);
         multaRepository.save(multa);
 
